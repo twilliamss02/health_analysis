@@ -1,11 +1,12 @@
 import csv
 import datetime
 import time
+import os
 import xml.etree.ElementTree as et
 from io import TextIOWrapper
 
 testing = False
-FILE_NAME = "export_original.xml"
+FILE_NAME = "Z:\\Logging\\export_original.xml"
 
 
 not_cared = [
@@ -89,6 +90,10 @@ def formatToFile(child : et.Element, file : TextIOWrapper):
 
 
 def createStripped():
+    try:
+        os.mkdir('output')
+    except FileExistsError:
+        pass
     with open('output/stripped.csv', 'w') as file:
         file.write('Type,Unit,Date,Start Time,End Time,Value\n')
     with open('output/stripped.csv', 'a',buffering=1024 * 1024) as file:
@@ -121,4 +126,31 @@ def createIndividual():
                 category_file.write(b)
 
 
-createIndividual()
+
+
+def accumulate(file_path):
+    date_dict = {}
+    start_times : dict[str, datetime.datetime] = {}
+    end_times : dict[str, datetime.datetime] = {}
+    start = True
+    with open(f'output/{file_path}', 'r') as file:
+        for line_raw in file.readlines():
+            if start:
+                start = False
+                continue
+            line_list = line_raw.split(',')
+            if not date_dict.get(line_list[2]):
+                try:
+                    date_dict[line_list[2]] = float(line_list[5])
+                except: pass
+                start_times[line_list[2]] = (datetime.datetime.strptime(line_list[3].strip(), "%H:%M:%S"))
+
+            else:
+                date_dict[line_list[2]] += float(line_list[5])
+            end_times[line_list[2]] = (datetime.datetime.strptime(line_list[4].strip(),"%H:%M:%S"))
+    with open(f'output/{file_path}', 'a', buffering=1024 * 1024) as file:
+        for date, value in date_dict.items():
+            print(date)
+            file.write(f"ACCUMULATED_{file_path[:-4]},,{date},{start_times[date].strftime("%H:%M:%S")},{end_times[date].strftime("%H:%M:%S")},{round(value, 3)}\n")
+
+accumulate('DistanceCycling.csv')
